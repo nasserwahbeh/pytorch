@@ -1619,7 +1619,9 @@ class _MultiProcessingDataLoaderIter(_BaseDataLoaderIter):
             return
         # Normal exit when last reference is gone / iterator is depleted.
         # See (1) and the second half of the note.
-        if not self._shutdown:
+        # Use getattr in case `__init__` raised before `_shutdown` was set, in
+        # which case no workers were started and there is nothing to clean up.
+        if not getattr(self, "_shutdown", True):
             self._shutdown = True
             try:
                 # Normal exit when last reference is gone / iterator is depleted.

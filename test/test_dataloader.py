@@ -1345,6 +1345,23 @@ class TestDataLoader(TestCase):
         with self.assertRaisesRegex(RuntimeError, "Error in worker_init_fn"):
             list(iter(loader))
 
+    def test_iterator_del_after_early_init_error(self):
+        # See https://github.com/pytorch/pytorch/issues/207967
+        # If `_MultiProcessingDataLoaderIter.__init__` raises before it sets
+        # `_shutdown`, `__del__` should not raise an (unraisable) AttributeError.
+        loader = self._get_data_loader(self.dataset, num_workers=1)
+        # Bypass the DataLoader constructor check so the iterator's own check fails.
+        loader.prefetch_factor = 0
+        unraisables = []
+        with mock.patch.object(sys, "unraisablehook", unraisables.append):
+            with self.assertRaisesRegex(AssertionError, "prefetch_factor"):
+                iter(loader)
+            gc.collect()
+        self.assertEqual(
+            [str(u.exc_value) for u in unraisables],
+            [],
+        )
+
     def test_typing(self):
         # Make sure there is no TypeError
 
